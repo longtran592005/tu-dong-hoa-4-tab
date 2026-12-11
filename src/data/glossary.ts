@@ -51,7 +51,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
     term: 'Dừng khẩn',
     short: 'E-stop',
     definition:
-      'Dừng khẩn là chức năng dừng ngay khi có nguy hiểm. Trong đời thật, mạch dừng khẩn phải dùng phần cứng an toàn, không chỉ dựa vào phần mềm.',
+      'Dừng khẩn là chức năng dừng ngay khi có nguy hiểm. Trong web, nút dừng khẩn dùng tiếp điểm thường đóng (NC): TRUE = mạch kín/bình thường, FALSE = nhấn hoặc đứt dây → dừng khẩn. Nhả nút không tự chạy lại. Trong đời thật, mạch dừng khẩn phải dùng phần cứng an toàn, không chỉ dựa vào phần mềm.',
   },
   deadband: {
     term: 'Deadband',

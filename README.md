@@ -29,18 +29,19 @@ Yêu cầu: Node.js 18+ và npm.
 ```bash
 npm install
 npm run dev      # mở http://localhost:5173
-npm test         # 92 bài kiểm thử Vitest
+npm test         # 104 bài kiểm thử Vitest
 npm run build    # tsc --noEmit + vite build, xuất ra dist/
 npm run preview  # xem bản build
 ```
 
 ## Kiểm thử
 
-`npm test` chạy 7 file, 92 bài:
+`npm test` chạy 8 file, 104 bài:
 
 - `src/data/samples.test.ts` — 3 mẫu hợp lệ, chạy được ở tab 1/2/3/4, dừng khẩn đưa mọi đầu ra về an toàn.
 - `src/lib/lint.test.ts` — mỗi loại phát hiện của tab 3 có cặp **sai + đúng**; giới hạn không gian trạng thái.
 - `src/lib/sim.test.ts` — quét, trễ luật, chốt/nhả/reset dừng khẩn, lỗi giả lập, phát lại.
+- `src/lib/safety.test.ts` — dừng khẩn NC, lỗi/mất tín hiệu chốt và chặn Reset, ST xóa lệnh cũ, mặc định an toàn, so sánh mô phỏng với ST.
 - `src/lib/signals.test.ts` — địa chỉ tín hiệu duy nhất, kể cả nhiều thiết bị cùng loại.
 - `src/lib/project.test.ts` — xuất/nhập JSON, wrapper `meta`, lỗi rõ ràng, chống tag trùng, chặn lệnh vào đầu vào, giới hạn dòng lỗi.
 - `src/lib/alarms.test.ts` — ma trận ưu tiên, phân dải phản ứng, cảnh báo quá nhiều mức cao nhất, CSV.
@@ -60,6 +61,7 @@ src/
     expr.ts                Tính điều kiện, câu tiếng Việt, toán hạng ST
     signals.ts             Cấp địa chỉ tín hiệu + kiểm tra duy nhất
     stcodegen.ts           Sinh ST từ cùng mô hình luật
+    safety.ts              Quy ước NC + giá trị an toàn mặc định dùng chung
     sim.ts                 Máy ảo PLC, dừng khẩn, lỗi, phát lại
     lint.ts                Bộ kiểm lỗi tab 3
     lintClient.ts          Gọi Web Worker (có fallback)
@@ -113,6 +115,9 @@ Lưu ý: dữ liệu vẫn nằm trong `localStorage` của **từng trình duy�
 
 - **Không phải hệ thống an toàn.** Dừng khẩn trong web chỉ là mô phỏng phần mềm. Mạch dừng khẩn thật phải dùng phần cứng an toàn, được thiết kế và duyệt bởi người có chuyên môn.
 - **Nguồn tab 1 chưa kiểm chứng.** Các rule chọn thiết bị chỉ tham chiếu tên tiêu chuẩn/nguyên tắc chung và đều gắn nhãn “Chưa kiểm chứng”; không có giá, mã sản phẩm hay trích dẫn bịa. Cần đối chiếu datasheet, chứng nhận và thử thực tế.
+- **Dừng khẩn dùng tiếp điểm thường đóng (NC) trong mô phỏng:** tín hiệu `TRUE` là bình thường, `FALSE` là nhấn nút hoặc đứt dây. Mất tín hiệu/kẹt giá trị cũng chốt dừng khẩn; Reset chỉ được khi tiếp điểm đã đóng lại và hết lỗi. Code ST và bộ kiểm lỗi dùng cùng quy ước. Đây vẫn chỉ là mô phỏng phần mềm.
+- **Giá trị an toàn mặc định:** DO thiếu khai báo về `TẮT`, AO thiếu khai báo về `range.min`. Ba nơi (mô phỏng, ST, kiểm lỗi) dùng chung một hàm trong `src/lib/safety.ts`; bảng tín hiệu ghi rõ “(mặc định)”.
+- **ST xóa lệnh cũ khi dừng khẩn:** cả `cmd_` lẫn đầu ra/PV được đặt về giá trị an toàn, nên Reset không khôi phục lệnh BẬT cũ.
 - **Tab 3 bỏ qua thời gian trễ** khi duyệt trạng thái ổn định và không mô phỏng thời gian thực. Kết quả “0 phát hiện” không phải kết luận an toàn tuyệt đối.
 - **Giới hạn duyệt:** 8.000 tổ hợp trạng thái, 8 giá trị mỗi cảm biến tương tự, 12 vòng lặp ổn định. Quá giới hạn sẽ báo “chưa duyệt hết” thay vì im lặng.
 - **Tab 4 tham khảo cách tiếp cận ISA-18.2**, không tuyên bố tuân thủ tiêu chuẩn. Cảnh báo mặc định chỉ là gợi ý; hậu quả, thời gian phản ứng và thao tác phải do kỹ sư vận hành xác nhận.

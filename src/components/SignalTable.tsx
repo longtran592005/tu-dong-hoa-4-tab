@@ -33,7 +33,7 @@ export function SignalTable({ rows }: { rows: SignalRow[] }) {
                 <code>{row.address}</code>
               </td>
               <td>{row.range}</td>
-              <td className={row.safe === 'CHƯA KHAI BÁO' ? 'text-danger' : ''}>
+              <td className={row.safe.includes('mặc định') ? 'muted' : ''}>
                 {row.safe}
               </td>
             </tr>
@@ -55,10 +55,12 @@ export function StateDiagram({ project }: { project: import('../types').Project 
       <div className="state-safety">
         <div className="state-node state-node-normal">Bình thường</div>
         <div className="state-arrow">
-          nút dừng khẩn bị nhấn → chốt an toàn, mọi đầu ra về an toàn
+          nút dừng khẩn nhấn (NC mở) hoặc mất tín hiệu → chốt an toàn, mọi đầu ra về an toàn
         </div>
         <div className="state-node state-node-danger">Dừng khẩn đã chốt</div>
-        <div className="state-arrow">bấm Reset khi đã nhả nút → quay lại quét bình thường</div>
+        <div className="state-arrow">
+          bấm Reset khi tiếp điểm NC đã đóng lại và hết lỗi tín hiệu → quay lại quét bình thường
+        </div>
       </div>
       {estops.length === 0 && (
         <p className="inline-error">Chưa có thiết bị dừng khẩn. Sơ đồ an toàn không đầy đủ.</p>
@@ -101,7 +103,7 @@ export function StateDiagram({ project }: { project: import('../types').Project 
             </div>
             <p className="muted small">
               Đầu ra giữ trạng thái cũ nếu không có luật nào tác động. Dừng khẩn luôn
-              thắng và đưa về trạng thái an toàn đã khai báo.
+              thắng và đưa về trạng thái an toàn đã khai báo (hoặc mặc định TẮT/giá trị nhỏ nhất).
             </p>
           </div>
         );

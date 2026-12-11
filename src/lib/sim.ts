@@ -8,6 +8,12 @@ import type {
   SimValue,
 } from '../types';
 import { evalCondition, type EvalContext } from './expr';
+import {
+  estopTripped,
+  safeAOValue,
+  safeDOValue,
+  safeOutputValue,
+} from './safety';
 
 export interface SimState {
   values: Record<string, SimValue>;
@@ -50,7 +56,8 @@ function inputDefault(device: Device): SimValue {
   if (device.signal === 'AI') {
     return { on: false, value: device.range?.min ?? 0, bad: false };
   }
-  return { on: false, value: 0, bad: false };
+  // Dừng khẩn dùng tiếp điểm NC: bình thường mạch kín → TRUE.
+  return { on: device.type === 'estop', value: 0, bad: false };
 }
 
 export function initSim(project: Project): SimState {
@@ -68,9 +75,9 @@ export function initSim(project: Project): SimState {
     if (device.signal === 'DI' || device.signal === 'AI') {
       state.values[device.tag] = inputDefault(device);
     } else if (device.signal === 'DO') {
-      state.outputs[device.tag] = device.safeState ?? false;
+      state.outputs[device.tag] = safeDOValue(device);
     } else {
-      state.outputs[device.tag] = device.safeValue ?? device.range?.min ?? 0;
+      state.outputs[device.tag] = safeAOValue(device);
     }
     state.faults[device.tag] = { kind: 'none' };
     state.timers[`${device.tag}`] = 0;
@@ -78,7 +85,7 @@ export function initSim(project: Project): SimState {
   pushLog(
     state,
     'info',
-    'Mô phỏng sẵn sàng. Đầu ra đang ở trạng thái an toàn đã khai báo (nếu có).',
+    'Mô phỏng sẵn sàng. Đầu ra ở trạng thái an toàn (đã khai báo hoặc mặc định TẮT/giá trị nhỏ nhất).',
   );
   return state;
 }
@@ -135,30 +142,16 @@ function buildContext(project: Project, state: SimState): EvalContext {
 function forceSafe(project: Project, state: SimState, reason: string) {
   for (const device of project.devices) {
     if (device.signal !== 'DO' && device.signal !== 'AO') continue;
-    if (device.signal === 'DO') {
-      if (device.safeState === undefined) {
-        continue;
-      }
-      const previous = outputBool(device, state);
-      state.outputs[device.tag] = device.safeState;
-      if (previous !== device.safeState) {
-        pushLog(
-          state,
-          'alarm',
-          `${device.tag} về trạng thái an toàn ${device.safeState ? 'BẬT' : 'TẮT'} (${reason}).`,
-        );
-      }
-    } else {
-      if (device.safeValue === undefined) continue;
-      const previous = state.outputs[device.tag];
-      state.outputs[device.tag] = device.safeValue;
-      if (previous !== device.safeValue) {
-        pushLog(
-          state,
-          'alarm',
-          `${device.tag} về giá trị an toàn ${device.safeValue} (${reason}).`,
-        );
-      }
+    const safe = safeOutputValue(device);
+    const previous = state.outputs[device.tag];
+    state.outputs[device.tag] = safe;
+    if (previous !== safe) {
+      const shown = typeof safe === 'boolean' ? (safe ? 'BẬT' : 'TẮT') : String(safe);
+      pushLog(
+        state,
+        'alarm',
+        `${device.tag} về trạng thái an toàn ${shown} (${reason}).`,
+      );
     }
   }
 }
@@ -169,11 +162,17 @@ export function simScan(project: Project, input: SimState, dtMs = SCAN_MS): SimS
   state.timeMs += dtMs;
 
   const estops = project.devices.filter((d) => d.type === 'estop');
-  const estopPressed = estops.some((device) => readDevice(project, state, device).on);
+  const estopActive = estops.some((device) =>
+    estopTripped(state.values[device.tag], state.faults[device.tag]),
+  );
 
-  if (estopPressed && !state.estopLatched) {
+  if (estopActive && !state.estopLatched) {
     state.estopLatched = true;
-    pushLog(state, 'alarm', 'DỪNG KHẨN đã tác động. Mọi luật bị vô hiệu, đầu ra về an toàn.');
+    pushLog(
+      state,
+      'alarm',
+      'DỪNG KHẨN đã tác động (tiếp điểm NC mở hoặc mất tín hiệu). Mọi luật bị vô hiệu, đầu ra về an toàn.',
+    );
   }
   if (state.estopLatched) {
     state.timers = {};
@@ -266,20 +265,20 @@ export function setSimInput(
     const on = next.on ?? current.on;
     state.values[device.tag] = { ...current, on };
     pushLog(state, 'info', `${device.tag}: ${on ? 'BẬT' : 'TẮT'}.`);
-    if (device.type === 'estop' && on && !state.estopLatched) {
+    if (device.type === 'estop' && !on && !state.estopLatched) {
       state.estopLatched = true;
       pushLog(
         state,
         'alarm',
-        'DỪNG KHẨN đã tác động. Đầu ra về an toàn. Nhả nút không tự chạy lại, phải bấm Reset.',
+        'DỪNG KHẨN đã tác động: tiếp điểm NC mở. Đầu ra về an toàn. Nhả nút không tự chạy lại, phải bấm Reset.',
       );
       forceSafe(project, state, 'dừng khẩn');
     }
-    if (device.type === 'estop' && !on && state.estopLatched) {
+    if (device.type === 'estop' && on && state.estopLatched) {
       pushLog(
         state,
         'warn',
-        'Đã nhả nút dừng khẩn. Đầu ra vẫn ở trạng thái an toàn cho đến khi bấm Reset.',
+        'Tiếp điểm NC đã đóng lại (nút đã nhả). Đầu ra vẫn ở trạng thái an toàn cho đến khi bấm Reset.',
       );
     }
   } else {
@@ -314,7 +313,7 @@ export function setSimFault(
     pushLog(
       state,
       'alarm',
-      `${device.tag}: giả lập mất tín hiệu. Hệ thống dùng giá trị dự phòng (DI = TẮT, AI = min).`,
+      `${device.tag}: giả lập mất tín hiệu. DI đọc FALSE, AI đọc giá trị nhỏ nhất; với dừng khẩn NC, mất tín hiệu bị coi là nguy hiểm và chốt dừng khẩn.`,
     );
   } else {
     state.faults[device.tag] = { kind: 'none' };
@@ -326,9 +325,15 @@ export function setSimFault(
 export function resetEstop(project: Project, input: SimState): SimState {
   const state = cloneState(input);
   const estops = project.devices.filter((d) => d.type === 'estop');
-  const stillPressed = estops.some((device) => readDevice(project, state, device).on);
-  if (stillPressed) {
-    pushLog(state, 'warn', 'Chưa thể Reset: nút dừng khẩn vẫn đang bị nhấn.');
+  const stillActive = estops.some((device) =>
+    estopTripped(state.values[device.tag], state.faults[device.tag]),
+  );
+  if (stillActive) {
+    pushLog(
+      state,
+      'warn',
+      'Chưa thể Reset: nút dừng khẩn còn nhấn hoặc tín hiệu còn lỗi. Phải xử lý lỗi và nhả nút trước.',
+    );
     return state;
   }
   if (!state.estopLatched) {

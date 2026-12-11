@@ -77,7 +77,7 @@ describe('Máy ảo – dừng khẩn', () => {
     state = simScan(project, state);
     expect(state.outputs.OUT).toBe(true);
 
-    state = setSimInput(project, state, 'ESTOP', { on: true });
+    state = setSimInput(project, state, 'ESTOP', { on: false });
     expect(state.estopLatched).toBe(true);
     expect(state.outputs.OUT).toBe(false);
 
@@ -89,7 +89,7 @@ describe('Máy ảo – dừng khẩn', () => {
   it('không reset được khi nút dừng khẩn còn đang nhấn', () => {
     const project = pumpProject();
     let state = initSim(project);
-    state = setSimInput(project, state, 'ESTOP', { on: true });
+    state = setSimInput(project, state, 'ESTOP', { on: false });
     state = resetEstop(project, state);
     expect(state.estopLatched).toBe(true);
   });
@@ -98,8 +98,8 @@ describe('Máy ảo – dừng khẩn', () => {
     const project = pumpProject();
     let state = initSim(project);
     state = setSimInput(project, state, 'X', { on: true });
-    state = setSimInput(project, state, 'ESTOP', { on: true });
     state = setSimInput(project, state, 'ESTOP', { on: false });
+    state = setSimInput(project, state, 'ESTOP', { on: true });
     expect(state.estopLatched).toBe(true);
     state = simScan(project, state);
     expect(state.outputs.OUT).toBe(false);
@@ -168,7 +168,7 @@ describe('Máy ảo – phát lại lỗi', () => {
     const trace = {
       inputs: [
         { tag: 'X', on: true },
-        { tag: 'ESTOP', on: true },
+        { tag: 'ESTOP', on: false },
       ],
       note: 'Mô phỏng dừng khẩn.',
     };

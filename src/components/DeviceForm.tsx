@@ -326,7 +326,15 @@ export function DeviceForm({ initial, devices, onSave, onCancel }: Props) {
       </label>
       <p className="muted small">
         Đầu ra DO/AO cần trạng thái an toàn để <Term name="estop" /> đưa về khi có sự cố.
+        Thiếu khai báo, DO mặc định TẮT và AO mặc định về giá trị nhỏ nhất của thang đo.
       </p>
+      {draft.type === 'estop' && (
+        <p className="muted small">
+          Nút dừng khẩn dùng tiếp điểm thường đóng (NC): tín hiệu TRUE là bình thường,
+          FALSE (nhấn nút hoặc đứt dây) là dừng khẩn. Mô phỏng, code ST và bộ kiểm lỗi
+          dùng cùng quy ước này.
+        </p>
+      )}
 
       {errors.length > 0 && (
         <div className="inline-error" role="alert">

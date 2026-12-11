@@ -55,16 +55,16 @@ export function allocateSignals(devices: Device[]): SignalRow[] {
       : '—';
     const safe =
       device.signal === 'DO'
-        ? device.safeState === undefined
-          ? 'CHƯA KHAI BÁO'
-          : device.safeState
-            ? 'BẬT'
-            : 'TẮT'
+        ? `${device.safeState === undefined ? 'TẮT' : device.safeState ? 'BẬT' : 'TẮT'}${
+            device.safeState === undefined ? ' (mặc định)' : ''
+          }`
         : device.signal === 'AO'
-          ? device.safeValue === undefined
-            ? 'CHƯA KHAI BÁO'
-            : `${formatNumber(device.safeValue)} ${device.range?.unit ?? ''}`.trim()
-          : '—';
+          ? `${formatNumber(device.safeValue ?? device.range?.min ?? 0)} ${
+              device.range?.unit ?? ''
+            }`.trim() + (device.safeValue === undefined ? ' (mặc định)' : '')
+          : device.type === 'estop'
+            ? 'NC: TRUE = bình thường'
+            : '—';
     return {
       tag: device.tag,
       name: device.name,

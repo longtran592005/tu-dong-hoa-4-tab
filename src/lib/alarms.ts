@@ -219,6 +219,9 @@ export interface AlarmRow {
 }
 
 export function alarmConditionText(device: Device, config: AlarmConfig): string {
+  if (device.type === 'estop') {
+    return `${device.tag}: nút bị nhấn hoặc mất tín hiệu (tiếp điểm NC mở)`;
+  }
   if (device.signal === 'DI') {
     return `${device.tag} đang bật (tiếp điểm tác động)`;
   }

@@ -63,7 +63,7 @@ describe('Bảng tín hiệu – địa chỉ duy nhất', () => {
       sensorAI('TEMP', 'temperature', { min: -10, max: 50, unit: '°C' }),
     ]);
     expect(rows[0].safe).toBe('TẮT');
-    expect(rows[1].safe).toBe('CHƯA KHAI BÁO');
+    expect(rows[1].safe).toBe('TẮT (mặc định)');
     expect(rows[2].range).toBe('-10–50 °C');
   });
 });

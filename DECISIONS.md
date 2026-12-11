@@ -95,3 +95,13 @@ Ghi lại các quyết định đã chốt trong quá trình làm, để ngườ
 - `npm audit` báo 3 lỗ hổng trong `vitest`/`tinypool` (dev-only, không vào bundle); bản sửa cần nâng Vitest major. `npm audit --omit=dev` = 0.
 - Giao diện chỉ tiếng Việt.
 - Chưa có E2E browser test tự động; đã kiểm tra thủ công 4 tab, mở mẫu, mô phỏng, dừng khẩn, thêm thiết bị, chạy kiểm lỗi, xem cảnh báo.
+
+## 15. Sửa an toàn: dừng khẩn NC, xóa lệnh cũ trong ST, mặc định an toàn
+
+Ba lỗi an toàn được sửa theo hướng **một quy ước dùng chung** trong `src/lib/safety.ts` cho mô phỏng, sinh ST và bộ kiểm lỗi:
+
+- **Dừng khẩn dùng tiếp điểm thường đóng (NC).** Tín hiệu DI `TRUE` = mạch kín, bình thường; `FALSE` = nút bị nhấn hoặc đứt dây. Mô phỏng khởi tạo estop là `TRUE`. Mọi lỗi giả lập (`lost`, `stuck`) trên thiết bị dừng khẩn đều bị coi là nguy hiểm → chốt dừng khẩn. Reset bị chặn khi nút còn nhấn **hoặc** còn lỗi tín hiệu; phải xử lý lỗi và đóng lại tiếp điểm NC rồi mới Reset được. ST sinh `EStop_Pressed := NOT (<các tag estop nối AND>);` và có ghi chú NC. Bộ kiểm lỗi coi estop bình thường là `TRUE` khi đánh giá luật.
+- **ST xóa lệnh cũ khi dừng khẩn.** Khi `EStop_Latched`, mỗi đầu ra đặt cả `cmd_<tag>` lẫn giá trị vật lý/PV về giá trị an toàn. Nhờ vậy sau Reset, lệnh BẬT/giá trị cũ không bị khôi phục; luật phải đúng lại mới ra lệnh mới. Giá trị khởi tạo `cmd_` và `PV` cũng bằng giá trị an toàn, khớp với trạng thái khởi tạo của mô phỏng.
+- **Mặc định an toàn khi thiếu khai báo.** DO thiếu `safeState` → `FALSE`; AO thiếu `safeValue` → `range.min` (không có thang đo → `0`). Cùng một hàm được dùng trong mô phỏng, ST, bảng tín hiệu và bộ kiểm lỗi. Vì mặc định này luôn tồn tại, bộ kiểm lỗi không còn coi “thiếu khai báo” là lỗi `estop-unsafe`; thay vào đó nó hiển thị nhãn “(mặc định)” để người dùng biết mình chưa chủ động đặt giá trị.
+
+Test hồi quy nằm trong `src/lib/safety.test.ts`, gồm cả so sánh hành vi mô phỏng với một trình thông dịch ST tối giản (`src/test/stInterpreter.ts`) qua chuỗi **chạy → dừng khẩn → nhả → Reset**. Test cũ được cập nhật sang quy ước NC (nhấn nút = `on: false`).

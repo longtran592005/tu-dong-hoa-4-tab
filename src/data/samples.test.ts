@@ -75,7 +75,7 @@ describe('Ba dự án mẫu – Tab 2 máy ảo', () => {
 
       const estopDevice = project.devices.find((device) => device.type === 'estop');
       expect(estopDevice, 'mẫu phải có dừng khẩn').toBeDefined();
-      state = setSimInput(project, state, estopDevice!.tag, { on: true });
+      state = setSimInput(project, state, estopDevice!.tag, { on: false });
       expect(state.estopLatched).toBe(true);
 
       for (const device of project.devices) {
@@ -87,7 +87,7 @@ describe('Ba dự án mẫu – Tab 2 máy ảo', () => {
         }
       }
 
-      state = setSimInput(project, state, estopDevice!.tag, { on: false });
+      state = setSimInput(project, state, estopDevice!.tag, { on: true });
       expect(state.estopLatched).toBe(true);
       state = resetEstop(project, state);
       expect(state.estopLatched).toBe(false);

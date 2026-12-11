@@ -108,7 +108,7 @@ function makeCtx(
         const value = outputs.get(device.tag);
         return typeof value === 'number' && value > 0;
       }
-      if (device.type === 'estop') return false;
+      if (device.type === 'estop') return true; // NC đóng khi bình thường
       return assignment.digital.get(device.tag) ?? false;
     },
     numOf: (tag: string) => {
@@ -705,28 +705,6 @@ export function analyzeProject(project: Project, options: LintOptions = {}): Lin
         'Dự án không khai báo nút dừng khẩn. Không có thiết bị nào để đưa hệ thống về trạng thái an toàn khi có nguy hiểm. Trong thực tế, mạch dừng khẩn phải là phần cứng an toàn.',
       fix: 'Thêm thiết bị loại "Dừng khẩn" với tín hiệu DI. Thiết kế mạch dừng khẩn thật bằng phần cứng an toàn, không chỉ phần mềm.',
     });
-  } else {
-    for (const device of outputDevices) {
-      const missing =
-        device.signal === 'DO'
-          ? device.safeState === undefined
-          : device.safeValue === undefined;
-      if (missing) {
-        findings.push({
-          id: `estop-unsafe-${device.tag}`,
-          kind: 'estop-unsafe',
-          severity: 'high',
-          title: `Dừng khẩn không đưa ${device.tag} về trạng thái an toàn`,
-          explanation: `${device.tag} chưa khai báo ${
-            device.signal === 'DO' ? 'trạng thái an toàn (TẮT/BẬT)' : 'giá trị an toàn'
-          }, nên khi dừng khẩn hệ thống không biết phải đặt về đâu và có thể giữ nguyên trạng thái nguy hiểm.`,
-          fix: `Khai báo ${
-            device.signal === 'DO' ? 'trạng thái an toàn' : 'giá trị an toàn'
-          } cho ${device.tag} trong tab 2. Thông thường đầu ra nguy hiểm phải về TẮT/0.`,
-          tags: [device.tag],
-        });
-      }
-    }
   }
 
   for (const sample of sensorConflictSamples.values()) {

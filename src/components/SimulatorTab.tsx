@@ -12,6 +12,7 @@ import {
   type SimState,
 } from '../lib/sim';
 import { allocateSignals } from '../lib/signals';
+import { estopTripped, safeAOValue, safeDOValue } from '../lib/safety';
 import { describeRule } from '../lib/expr';
 import {
   analogActions,
@@ -137,9 +138,9 @@ export function SimulatorTab({
 
   const estopLabels = estops.map((device) => ({
     device,
-    pressed: sim.values[device.tag]?.on ?? false,
+    pressed: estopTripped(sim.values[device.tag], sim.faults[device.tag]),
   }));
-  const anyEstopPressed = estopLabels.some((item) => item.pressed);
+  const anyEstopBlocked = estopLabels.some((item) => item.pressed);
 
   const handleDeleteDevice = (device: Device) => {
     const referencing = thatReferencedTag(project, device.tag);
@@ -246,10 +247,10 @@ export function SimulatorTab({
                 setRunning(false);
                 setSim((previous) => resetEstop(project, previous));
               }}
-              disabled={!sim.estopLatched || anyEstopPressed}
+              disabled={!sim.estopLatched || anyEstopBlocked}
               title={
-                anyEstopPressed
-                  ? 'Phải nhả nút dừng khẩn trước khi reset'
+                anyEstopBlocked
+                  ? 'Phải nhả nút và xử lý lỗi tín hiệu dừng khẩn trước khi reset'
                   : 'Reset khi đã nhả nút dừng khẩn'
               }
             >
@@ -273,7 +274,10 @@ export function SimulatorTab({
           ) : (
             <div className="estop-list">
               {estops.map((device) => {
-                const pressed = sim.values[device.tag]?.on ?? false;
+                const pressed = estopTripped(
+                  sim.values[device.tag],
+                  sim.faults[device.tag],
+                );
                 const fault = sim.faults[device.tag]?.kind ?? 'none';
                 return (
                   <div className="estop-item" key={device.id}>
@@ -310,8 +314,10 @@ export function SimulatorTab({
             </div>
           )}
           <p className="muted small">
-            Dừng khẩn luôn thắng mọi luật. Nhả nút không tự chạy lại; phải bấm Reset khi
-            hệ thống an toàn. Trong đời thật, mạch dừng khẩn phải dùng phần cứng an toàn.
+            Dừng khẩn dùng tiếp điểm thường đóng (NC): mất tín hiệu hoặc kẹt giá trị
+            cũng bị coi là nguy hiểm và chốt dừng khẩn. Nhả nút không tự chạy lại; phải
+            xử lý lỗi rồi bấm Reset khi hệ thống an toàn. Trong đời thật, mạch dừng khẩn
+            phải dùng phần cứng an toàn.
           </p>
         </div>
 
@@ -397,12 +403,16 @@ export function SimulatorTab({
                     <span className="muted small">
                       an toàn:{' '}
                       {device.signal === 'DO'
-                        ? device.safeState === undefined
-                          ? 'chưa khai báo'
-                          : device.safeState
-                            ? 'BẬT'
-                            : 'TẮT'
-                        : device.safeValue ?? 'chưa khai báo'}
+                        ? `${safeDOValue(device) ? 'BẬT' : 'TẮT'}${
+                            device.safeState === undefined ? ' (mặc định)' : ''
+                          }`
+                        : device.signal === 'AO'
+                          ? `${safeAOValue(device)}${
+                              device.safeValue === undefined ? ' (mặc định)' : ''
+                            }`
+                          : device.type === 'estop'
+                            ? 'NC (TRUE = bình thường)'
+                            : '—'}
                     </span>
                   </div>
                 </div>
@@ -411,7 +421,7 @@ export function SimulatorTab({
             {aoActions.length > 0 && (
               <p className="muted small">
                 Đầu ra tương tự (AO) hiển thị giá trị đặt. Dừng khẩn dùng giá trị an toàn
-                đã khai báo.
+                đã khai báo hoặc mặc định nhỏ nhất của thang đo.
               </p>
             )}
           </div>
@@ -494,14 +504,16 @@ export function SimulatorTab({
                     <td>{device.signal}</td>
                     <td>
                       {device.signal === 'DO'
-                        ? device.safeState === undefined
-                          ? <span className="text-danger">Chưa khai báo</span>
-                          : device.safeState
-                            ? 'BẬT'
-                            : 'TẮT'
+                        ? `${safeDOValue(device) ? 'BẬT' : 'TẮT'}${
+                            device.safeState === undefined ? ' (mặc định)' : ''
+                          }`
                         : device.signal === 'AO'
-                          ? device.safeValue ?? <span className="text-danger">Chưa khai báo</span>
-                          : '—'}
+                          ? `${safeAOValue(device)}${
+                              device.safeValue === undefined ? ' (mặc định)' : ''
+                            }`
+                          : device.type === 'estop'
+                            ? 'NC'
+                            : '—'}
                     </td>
                     <td className="cell-wrap">{device.failConsequence}</td>
                     <td className="cell-actions">

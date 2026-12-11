@@ -9,6 +9,7 @@ import {
   isAnalog,
 } from './expr';
 import { allocateSignals } from './signals';
+import { safeAOValue, safeDOValue } from './safety';
 
 function stBool(value: boolean): string {
   return value ? 'TRUE' : 'FALSE';
@@ -19,11 +20,11 @@ function stReal(value: number): string {
 }
 
 function safeDO(device: Device): boolean {
-  return device.safeState === true;
+  return safeDOValue(device);
 }
 
 function safeAO(device: Device): number {
-  return device.safeValue ?? device.range?.min ?? 0;
+  return safeAOValue(device);
 }
 
 /**
@@ -80,12 +81,12 @@ export function generateST(project: Project): string {
     const comment = `  (* ${device.name} *)`;
     if (device.signal === 'DO') {
       lines.push(`  ${device.tag} AT ${signal?.address}: BOOL;${comment}`);
-      lines.push(`  cmd_${device.tag} : BOOL := FALSE;`);
+      lines.push(`  cmd_${device.tag} : BOOL := ${stBool(safeDO(device))};`);
       lines.push(`  prio_${device.tag} : INT := -1;`);
     } else {
       lines.push(`  ${device.tag} AT ${signal?.address}: INT;${comment}`);
-      lines.push(`  ${device.tag}_PV : REAL;`);
-      lines.push(`  cmd_${device.tag} : REAL := 0.0;`);
+      lines.push(`  ${device.tag}_PV : REAL := ${stReal(safeAO(device))};`);
+      lines.push(`  cmd_${device.tag} : REAL := ${stReal(safeAO(device))};`);
       lines.push(`  prio_${device.tag} : INT := -1;`);
     }
   }
@@ -114,8 +115,13 @@ export function generateST(project: Project): string {
   lines.push('');
 
   lines.push('(* ===== DỪNG KHẨN: CHỐT VÀ CHỈ RESET KHI ĐÃ NHẢ NÚT ===== *)');
+  lines.push(
+    '(* Tiếp điểm thường đóng (NC): TRUE = mạch kín/bình thường; FALSE = nhấn hoặc đứt dây → dừng khẩn. *)',
+  );
   if (estops.length > 0) {
-    lines.push(`EStop_Pressed := ${estops.map((d) => d.tag).join(' OR ')};`);
+    lines.push(
+      `EStop_Pressed := NOT (${estops.map((d) => d.tag).join(' AND ')});`,
+    );
   } else {
     lines.push('EStop_Pressed := FALSE; (* CẢNH BÁO: dự án chưa có thiết bị dừng khẩn! *)');
   }
@@ -162,15 +168,17 @@ export function generateST(project: Project): string {
       lines.push('END_IF;');
     }
     lines.push('');
-    lines.push(`(* Ghi đầu ra; dừng khẩn thắng mọi luật *)`);
+    lines.push(`(* Ghi đầu ra; dừng khẩn thắng mọi luật và xóa lệnh cũ *)`);
     if (output.signal === 'DO') {
       lines.push('IF EStop_Latched THEN');
+      lines.push(`  cmd_${output.tag} := ${stBool(safeDO(output))};`);
       lines.push(`  ${output.tag} := ${stBool(safeDO(output))};`);
       lines.push('ELSE');
       lines.push(`  ${output.tag} := cmd_${output.tag};`);
       lines.push('END_IF;');
     } else {
       lines.push('IF EStop_Latched THEN');
+      lines.push(`  cmd_${output.tag} := ${stReal(safeAO(output))};`);
       lines.push(`  ${output.tag}_PV := ${stReal(safeAO(output))};`);
       lines.push('ELSE');
       lines.push(`  ${output.tag}_PV := cmd_${output.tag};`);

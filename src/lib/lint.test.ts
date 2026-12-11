@@ -191,10 +191,10 @@ describe('Tab 3 – dao động', () => {
 });
 
 describe('Tab 3 – dừng khẩn không đưa về an toàn', () => {
-  it('phát hiện đầu ra chưa khai báo trạng thái an toàn', () => {
+  it('áp dụng mặc định an toàn khi đầu ra chưa khai báo', () => {
     const out = digitalOutput('OUT');
     const project = makeProject([out, estop()], []);
-    expect(kinds(project)).toContain('estop-unsafe');
+    expect(kinds(project)).not.toContain('estop-unsafe');
   });
 
   it('không báo lỗi khi mọi đầu ra có trạng thái an toàn', () => {
